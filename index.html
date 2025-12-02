@@ -1,0 +1,1029 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9540835816011521"
+     crossorigin="anonymous"></script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ひらがな麻雀 v19</title>
+    <style>
+        body {
+            font-family: "Hiragino Kaku Gothic ProN", "Meiryo", sans-serif;
+            background-color: #2d5a27;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 0;
+            padding: 10px;
+            min-height: 100vh;
+            user-select: none;
+        }
+
+        h1 { margin: 5px 0 10px 0; font-size: 24px; }
+
+        /* スコアボード */
+        .score-board {
+            display: flex; gap: 30px; background: rgba(0,0,0,0.5);
+            padding: 10px 30px; border-radius: 8px; margin-bottom: 10px;
+            font-size: 1.2em; border: 1px solid #aaa;
+        }
+        .score-item span { font-weight: bold; font-size: 1.5em; color: #ffeb3b; }
+
+        .info-bar { 
+            display: flex; justify-content: center; gap: 20px; font-size: 0.9em; margin-bottom: 10px;
+        }
+
+        .game-area {
+            width: 100%; max-width: 1650px;
+            display: flex; flex-direction: column; gap: 10px;
+        }
+
+        /* 牌のスタイル */
+        .tile {
+            width: 36px; height: 48px; background-color: #fff; color: #333;
+            border-radius: 4px; display: flex; justify-content: center; align-items: center;
+            font-size: 22px; font-weight: bold;
+            box-shadow: 1px 1px 3px rgba(0,0,0,0.4); border: 1px solid #999;
+            cursor: grab; flex-shrink: 0; position: relative; z-index: 1; box-sizing: border-box;
+        }
+
+        .tile.small-char { font-size: 15px; padding-top: 12px; padding-left: 10px; }
+        .tile:active { cursor: grabbing; }
+        .tile.back { background-color: #e6b422; color: transparent; border-color: #d4a010; cursor: default; }
+        .tile.dragging { opacity: 0.4; }
+        .tile.locked { cursor: not-allowed; background-color: #ddd; } 
+
+        .tsumo-margin { margin-left: 15px; }
+        .area-label { font-size: 12px; margin-bottom: 4px; opacity: 0.9; display: flex; justify-content: space-between; }
+        .container-box { background-color: rgba(0,0,0,0.15); border-radius: 8px; padding: 8px; }
+
+        /* CPUエリア */
+        .cpu-area { display: flex; flex-direction: column; gap: 5px; }
+        .hand-row { display: flex; flex-wrap: wrap; gap: 4px; min-height: 50px; align-items: center; }
+
+        /* ステータスメッセージ */
+        #status-message-area {
+            text-align: center; padding: 5px; background-color: rgba(0,0,0,0.3);
+            border-radius: 4px; min-height: 1.5em;
+        }
+        #status-message {
+            font-size: 1.2em; font-weight: bold; color: #ffff00; text-shadow: 1px 1px 2px black;
+        }
+
+        /* プレイヤーエリア */
+        .player-zone {
+            background-color: rgba(255,255,255,0.05); padding: 10px;
+            border-radius: 10px; border: 2px solid rgba(255,255,255,0.1); position: relative;
+        }
+        .player-zone.reach-mode { border-color: #ff5252; box-shadow: 0 0 15px rgba(255, 82, 82, 0.3); }
+        .player-zone.ron-mode { border-color: #ffeb3b; box-shadow: 0 0 15px rgba(255, 235, 59, 0.3); }
+
+        .reach-badge {
+            display: none; position: absolute; top: -10px; right: 20px;
+            background: #ff5252; color: white; padding: 5px 15px;
+            font-weight: bold; border-radius: 20px; box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+        }
+
+        /* 単語エリア */
+        .word-zones-wrapper {
+            display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px;
+            align-items: stretch; width: 100%; justify-content: space-between;
+        }
+        
+        .word-zone {
+            background-color: rgba(0,0,0,0.3);
+            border: 2px dashed rgba(255,255,255,0.4); border-radius: 6px;
+            display: flex; flex-direction: row; justify-content: center; align-items: center;
+            flex-wrap: nowrap; gap: 2px;
+            min-width: 190px; min-height: 80px; 
+            padding: 5px; padding-bottom: 30px; 
+            position: relative; transition: all 0.3s; flex: 1;
+        }
+        
+        .word-zone.editing-zone {
+            border: 2px solid #ff9800; background-color: rgba(255, 152, 0, 0.1);
+        }
+
+        .word-zone.locked-zone {
+            background-color: rgba(0,0,0,0.6); border: 2px solid #aaa; border-style: solid;
+        }
+        .word-zone.locked-zone::after {
+            content: "確定済"; position: absolute; top: 2px; right: 2px;
+            font-size: 10px; color: #aaa;
+        }
+
+        .word-zone.win-zone {
+            border-color: #00e676 !important;
+            background-color: rgba(0, 230, 118, 0.4) !important;
+        }
+
+        .zone-btn-group {
+            position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 5px; z-index: 10;
+        }
+        .mini-btn {
+            padding: 2px 8px; font-size: 11px; border: none; border-radius: 4px; cursor: pointer; white-space: nowrap;
+        }
+        .btn-confirm { background: #00e676; color: #000; box-shadow: 0 2px 0 #00b35c; }
+        .btn-confirm:hover { background: #00c853; }
+        .btn-cancel { background: #777; color: #fff; box-shadow: 0 2px 0 #555; }
+        .btn-cancel:hover { background: #666; }
+
+        .word-zone.valid { border-color: #00e676; background-color: rgba(0, 230, 118, 0.2); }
+        .word-zone.invalid { border-color: #ff1744; background-color: rgba(255, 23, 68, 0.2); }
+        
+        .zone-status { position: absolute; bottom: 5px; left: 0; width: 100%; text-align: center; font-size: 10px; font-weight: bold; color: white; }
+        .word-zone.editing-zone .zone-status { display: none; }
+
+        #player-hand {
+            background-color: rgba(0,0,0,0.2); border-radius: 8px; min-height: 60px; padding: 10px;
+            display: flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: center;
+        }
+
+        .discard-area { display: flex; flex-wrap: wrap; gap: 3px; min-height: 40px; }
+        .discard-area .tile { width: 28px; height: 38px; font-size: 16px; cursor: default; }
+        .discard-area .tile.small-char { font-size: 12px; padding-top: 6px; padding-left: 4px; }
+
+        .controls { display: flex; gap: 10px; justify-content: center; margin-top: 10px; }
+        button {
+            padding: 10px 20px; font-size: 16px; cursor: pointer;
+            background-color: #ff9800; border: none; border-radius: 4px;
+            color: white; font-weight: bold; box-shadow: 0 4px 0 #b36b00;
+        }
+        button:active { transform: translateY(4px); box-shadow: none; }
+        button.secondary { background-color: #777; box-shadow: 0 4px 0 #555; }
+        button.accent { background-color: #e91e63; box-shadow: 0 4px 0 #ad1457; }
+        button.reach-btn { background-color: #2196f3; box-shadow: 0 4px 0 #0d47a1; }
+        button:disabled { background-color: #ccc; box-shadow: none; cursor: not-allowed; opacity: 0.6; }
+
+        #naki-actions {
+            display: none; position: fixed; top: 50%; left: 50%;
+            transform: translate(-50%, -50%); background: rgba(0,0,0,0.95);
+            padding: 25px; border-radius: 10px; z-index: 100; text-align: center;
+            box-shadow: 0 0 20px rgba(255, 255, 0, 0.5); border: 1px solid #fff;
+        }
+        .naki-btn-group { display: flex; gap: 15px; justify-content: center; margin-top: 15px; }
+
+        .rules-container {
+            margin-top: 20px; width: 100%; max-width: 800px;
+            background: rgba(0,0,0,0.4); padding: 15px; border-radius: 8px; font-size: 0.9em;
+        }
+        .rules-container h3 { margin-top: 0; border-bottom: 1px solid #aaa; padding-bottom: 5px; }
+        .rules-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+        #loading-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.6); z-index: 200;
+            justify-content: center; align-items: center; flex-direction: column;
+            color: white; font-size: 20px; font-weight: bold;
+        }
+        .credit-note { margin-top: 20px; font-size: 10px; color: #ccc; text-align: center; }
+        .credit-note a { color: #fff; }
+    </style>
+</head>
+<body>
+
+    <div id="loading-overlay">
+        <div>辞書判定中...</div>
+        <div style="font-size: 14px; margin-top: 10px;">Wiktionaryに問い合わせています</div>
+    </div>
+
+    <h1>ひらがな麻雀</h1>
+    
+    <div class="score-board">
+        <div class="score-item">あなた: <span id="p-score">0</span>点</div>
+        <div class="score-item">CPU: <span id="c-score">0</span>点</div>
+    </div>
+
+    <div class="info-bar">
+        <span>残り山牌: <strong id="deck-count">0</strong>枚</span>
+        <span id="turn-indicator">準備中</span>
+    </div>
+
+    <div class="game-area">
+        <div class="container-box cpu-area">
+            <div class="area-label">CPU</div>
+            <div id="cpu-hand" class="hand-row"></div>
+            <div id="cpu-discard" class="discard-area"></div>
+        </div>
+
+        <div id="status-message-area">
+            <span id="status-message">ゲーム開始</span>
+        </div>
+
+        <div class="container-box">
+            <div class="area-label">あなたの捨て牌</div>
+            <div id="player-discard" class="discard-area"></div>
+        </div>
+
+        <div class="player-zone" id="player-zone-div">
+            <div class="reach-badge" id="reach-badge">リーチ中！</div>
+            <div class="area-label">
+                <span>単語エリア（単語を作成してください）</span>
+            </div>
+            <div class="word-zones-wrapper" id="word-zones-container"></div>
+
+            <div class="area-label" style="margin-top: 15px;">あなたの手牌（クリックで捨てる）</div>
+            <div id="player-hand" 
+                 ondragover="allowDrop(event)" 
+                 ondrop="dropToHand(event)"></div>
+        </div>
+
+        <div class="controls">
+            <div id="normal-controls" style="display:flex; gap:10px;">
+                <button id="sort-btn" onclick="sortHand()">あいうえお順</button>
+                <button id="reach-btn" class="reach-btn" onclick="attemptReach()">リーチ</button>
+                <button id="check-btn" onclick="checkAllWords(false)">判定のみ</button>
+                <button id="win-btn" class="accent" onclick="attemptWinTsumo()">ツモ上がり！</button>
+            </div>
+            
+            <div id="ron-controls" style="display:none; gap:10px;">
+                 <button id="ron-confirm-btn" class="accent" onclick="attemptWinRon()">ロン上がり確定</button>
+                 <button id="ron-cancel-btn" class="secondary" onclick="cancelRon()">ロンを取り消す</button>
+            </div>
+
+            <div style="margin-left: 10px;">
+                <button id="next-game-btn" class="secondary" onclick="initGame()">リセット</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="rules-container">
+        <h3>ルールと点数</h3>
+        <div class="rules-grid">
+            <div>
+                <strong>【上がり役の形】</strong><br>
+                ① <strong>基本形</strong>：3文字の単語4つ ＋ 2文字の単語1つ<br>
+                ② <strong>七対子</strong>：2文字の単語7つ (チートイツ)<br>
+                ※ 上記以外の組み合わせは上がれません。
+            </div>
+            <div>
+                <strong>【リーチ条件】</strong><br>
+                ・判定OKの単語が<strong>4つ以上</strong>あること<br>
+                ・または、2文字の判定OK単語が<strong>6つ以上</strong>あること(チートイツ)<br>
+            </div>
+            <div style="grid-column: span 2; margin-top:5px; font-size:0.9em; color:#ddd;">
+                ※鳴いた牌は必ずその単語の中に含める必要があります。<br>
+            </div>
+        </div>
+    </div>
+
+    <div id="naki-actions">
+        <div style="color:white; margin-bottom:10px;">CPUが捨てました</div>
+        <div style="display:flex; justify-content:center; margin-bottom:15px;" id="naki-target-tile"></div>
+        <div class="naki-btn-group">
+            <button class="accent" onclick="startRonSequence()">ロン！</button>
+            <button onclick="performNaki()">鳴く</button>
+            <button class="secondary" onclick="passNaki()">パス</button>
+        </div>
+    </div>
+    
+    <div class="credit-note">
+        辞書データ提供: <a href="https://ja.wiktionary.org/" target="_blank">Wiktionary (ウィクショナリー)</a> | <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.ja" target="_blank">CC BY-SA 4.0</a>
+    </div>
+
+    <script>
+        const ALL_CHARS = ("あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん" +
+                          "がぎぐげござじずぜぞだぢづでどばびぶべぼ" +
+                          "ぱぴぷぺぽ" + 
+                          "ぁぃぅぇぉっゃゅょ" + 
+                          "ー").split('');
+        const SMALL_CHARS = ["ぁ","ぃ","ぅ","ぇ","ぉ","っ","ゃ","ゅ","ょ"];
+
+        let deck = [];
+        let playerHand = [];
+        let wordZones = [[], [], [], [], [], [], []];
+        
+        let lockedZones = [false, false, false, false, false, false, false];
+        let pendingNakiZoneIndex = -1; // 鳴き編集中
+        let currentNakiChar = null; // 鳴いた文字
+        
+        let cpuHand = [];
+        let playerDiscard = [];
+        let cpuDiscard = [];
+        
+        let isPlayerTurn = true;
+        let isGameOver = false;
+        let lastCpuDiscard = null;
+        let draggingData = null;
+        let wordCache = {};
+
+        let scorePlayer = 0;
+        let scoreCpu = 0;
+
+        let isReach = false;
+        let hasCalled = false;
+        let isRonMode = false; 
+
+        function initGame() {
+            deck = [];
+            playerHand = [];
+            wordZones = [[], [], [], [], [], [], []];
+            lockedZones = [false, false, false, false, false, false, false];
+            pendingNakiZoneIndex = -1;
+            currentNakiChar = null;
+            cpuHand = [];
+            playerDiscard = [];
+            cpuDiscard = [];
+            isPlayerTurn = true;
+            isGameOver = false;
+            isReach = false;
+            hasCalled = false;
+            isRonMode = false;
+            wordCache = {};
+
+            ALL_CHARS.forEach(c => { deck.push(c); deck.push(c); });
+            shuffle(deck);
+
+            for(let i=0; i<13; i++) {
+                playerHand.push(drawTile());
+                cpuHand.push(drawTile());
+            }
+            sortHand();
+            
+            updateScoreDisplay();
+            
+            const nextBtn = document.getElementById('next-game-btn');
+            if(nextBtn) nextBtn.textContent = "リセット";
+
+            render();
+            playerDraw();
+        }
+
+        function shuffle(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+        }
+        function drawTile() { return deck.length > 0 ? deck.pop() : null; }
+
+        // --- 描画関連 ---
+        function render() {
+            document.getElementById('deck-count').textContent = deck.length;
+            document.getElementById('turn-indicator').textContent = isGameOver ? "終了" : (isPlayerTurn ? "あなたの手番" : "CPU思考中");
+
+            const zoneDivP = document.getElementById('player-zone-div');
+            const badge = document.getElementById('reach-badge');
+            
+            zoneDivP.className = 'player-zone';
+            if(isReach) {
+                zoneDivP.classList.add('reach-mode');
+                badge.style.display = 'block';
+            } else {
+                badge.style.display = 'none';
+            }
+            if(isRonMode) {
+                zoneDivP.classList.add('ron-mode');
+            }
+
+            // 単語エリア
+            const zonesContainer = document.getElementById('word-zones-container');
+            zonesContainer.innerHTML = '';
+            wordZones.forEach((zoneTiles, zIndex) => {
+                const zoneDiv = document.createElement('div');
+                zoneDiv.className = 'word-zone';
+                
+                if(lockedZones[zIndex]) zoneDiv.classList.add('locked-zone');
+                if(zIndex === pendingNakiZoneIndex) zoneDiv.classList.add('editing-zone');
+                
+                if(isGameOver) zoneDiv.classList.add('win-zone');
+
+                zoneDiv.id = `zone-${zIndex}`;
+                
+                if (!lockedZones[zIndex] && !isGameOver) {
+                    zoneDiv.ondragover = allowDrop;
+                    zoneDiv.ondrop = (e) => dropToZone(e, zIndex);
+                }
+
+                zoneTiles.forEach((char, tIndex) => {
+                    const tile = createTile(char, 'zone', tIndex, zIndex);
+                    if(lockedZones[zIndex] || isGameOver) {
+                        tile.draggable = false;
+                        if(lockedZones[zIndex]) tile.classList.add('locked');
+                    }
+                    zoneDiv.appendChild(tile);
+                });
+                
+                // 確定・キャンセルボタン
+                if(zIndex === pendingNakiZoneIndex && !isGameOver) {
+                    const btnGroup = document.createElement('div');
+                    btnGroup.className = 'zone-btn-group';
+                    
+                    const confirmBtn = document.createElement('button');
+                    confirmBtn.className = 'mini-btn btn-confirm';
+                    confirmBtn.textContent = "確定";
+                    confirmBtn.onclick = () => confirmNaki(zIndex);
+                    
+                    const cancelBtn = document.createElement('button');
+                    cancelBtn.className = 'mini-btn btn-cancel';
+                    cancelBtn.textContent = "取消";
+                    cancelBtn.onclick = () => cancelNaki(zIndex);
+
+                    btnGroup.appendChild(confirmBtn);
+                    btnGroup.appendChild(cancelBtn);
+                    zoneDiv.appendChild(btnGroup);
+                }
+
+                const statusDiv = document.createElement('div');
+                statusDiv.className = 'zone-status';
+                statusDiv.id = `zone-status-${zIndex}`;
+                zoneDiv.appendChild(statusDiv);
+                zonesContainer.appendChild(zoneDiv);
+            });
+
+            // 手牌
+            const pHandDiv = document.getElementById('player-hand');
+            pHandDiv.innerHTML = '';
+            playerHand.forEach((char, index) => {
+                const tile = createTile(char, 'hand', index, null);
+                if(isGameOver) tile.draggable = false;
+
+                const totalTiles = countTotalPlayerTiles();
+                if (!isRonMode && !isGameOver && totalTiles % 3 === 2 && index === playerHand.length - 1 && isPlayerTurn) {
+                    tile.classList.add('tsumo-margin');
+                }
+                pHandDiv.appendChild(tile);
+            });
+
+            renderDiscard('player-discard', playerDiscard);
+            renderDiscard('cpu-discard', cpuDiscard);
+
+            // CPU手牌
+            const cHandDiv = document.getElementById('cpu-hand');
+            cHandDiv.innerHTML = '';
+            if(isGameOver) {
+                let sortedCpu = [...cpuHand].sort((a,b) => ALL_CHARS.indexOf(a) - ALL_CHARS.indexOf(b));
+                sortedCpu.forEach(c => {
+                    const t = document.createElement('div');
+                    t.className = 'tile';
+                    if(SMALL_CHARS.includes(c)) t.classList.add('small-char');
+                    t.textContent = c;
+                    t.style.backgroundColor = '#ddd';
+                    cHandDiv.appendChild(t);
+                });
+            } else {
+                cpuHand.forEach(() => {
+                    const t = document.createElement('div');
+                    t.className = 'tile back';
+                    cHandDiv.appendChild(t);
+                });
+            }
+
+            // ボタン制御
+            const normalControls = document.getElementById('normal-controls');
+            const ronControls = document.getElementById('ron-controls');
+            
+            if(isGameOver) {
+                normalControls.style.display = 'flex'; 
+                ronControls.style.display = 'none';
+
+                document.getElementById('win-btn').disabled = true;
+                document.getElementById('check-btn').disabled = true;
+                document.getElementById('sort-btn').disabled = true;
+                document.getElementById('reach-btn').disabled = true;
+
+                const nextBtn = document.getElementById('next-game-btn');
+                nextBtn.textContent = "次のゲームを開始";
+                nextBtn.className = "accent"; 
+
+            } else {
+                if(isRonMode) {
+                    normalControls.style.display = 'none';
+                    ronControls.style.display = 'flex';
+                } else {
+                    normalControls.style.display = 'flex';
+                    ronControls.style.display = 'none';
+                    
+                    document.getElementById('win-btn').disabled = false;
+                    document.getElementById('check-btn').disabled = false;
+                    document.getElementById('sort-btn').disabled = false;
+                    
+                    const canReach = isPlayerTurn && !hasCalled && !isReach && !isGameOver && pendingNakiZoneIndex === -1;
+                    document.getElementById('reach-btn').disabled = !canReach;
+                }
+                const nextBtn = document.getElementById('next-game-btn');
+                nextBtn.textContent = "リセット";
+                nextBtn.className = "secondary";
+            }
+        }
+
+        function renderDiscard(id, tiles) {
+            const div = document.getElementById(id);
+            div.innerHTML = '';
+            tiles.forEach(c => {
+                const t = document.createElement('div');
+                t.className = 'tile';
+                if(SMALL_CHARS.includes(c)) t.classList.add('small-char');
+                t.textContent = c;
+                div.appendChild(t);
+            });
+        }
+
+        function createTile(char, source, index, zoneIndex) {
+            const div = document.createElement('div');
+            div.className = 'tile';
+            if(SMALL_CHARS.includes(char)) div.classList.add('small-char');
+            div.textContent = char;
+            div.draggable = true;
+            
+            div.ondragstart = (e) => {
+                draggingData = { source, index, zoneIndex };
+                e.target.classList.add('dragging');
+                e.dataTransfer.effectAllowed = "move";
+                clearValidation(); 
+            };
+            div.ondragend = (e) => {
+                e.target.classList.remove('dragging');
+                draggingData = null;
+            };
+            
+            div.onclick = () => {
+                if(isGameOver) return;
+                if(isRonMode) {
+                    alert("ロン判定中です。牌を単語エリアに並べて「ロン上がり確定」を押してください。");
+                    return;
+                }
+                if (pendingNakiZoneIndex !== -1) {
+                    alert("鳴いた単語を「確定」または「取消」するまで捨てられません。");
+                    return;
+                }
+                if (isPlayerTurn) {
+                    if (confirm(`「${char}」を捨てますか？`)) {
+                        discardTile(source, index, zoneIndex);
+                    }
+                }
+            };
+            return div;
+        }
+
+        function updateScoreDisplay() {
+            document.getElementById('p-score').textContent = scorePlayer;
+            document.getElementById('c-score').textContent = scoreCpu;
+        }
+
+        function clearValidation() {
+            document.querySelectorAll('.word-zone').forEach(el => {
+                el.classList.remove('valid', 'invalid');
+            });
+            document.querySelectorAll('.zone-status').forEach(el => el.textContent = '');
+        }
+
+        // --- ゲームアクション ---
+
+        // ★リーチ判定機能
+        async function attemptReach() {
+            if (!isPlayerTurn || isGameOver || isReach || hasCalled) return;
+
+            document.getElementById('loading-overlay').style.display = 'flex';
+
+            // 全ゾーンをチェックして、OKの個数を数える
+            let validWordCount = 0;
+            let validChiitoiCount = 0; // 2文字のOK単語数
+
+            const checkPromises = wordZones.map(async (zoneTiles, index) => {
+                const word = zoneTiles.join('');
+                const statusEl = document.getElementById(`zone-status-${index}`);
+                const zoneEl = document.getElementById(`zone-${index}`);
+                
+                // 判定のためにリセット
+                zoneEl.classList.remove('valid', 'invalid');
+
+                if (word.length < 2) {
+                    if(word.length > 0) {
+                        zoneEl.classList.add('invalid');
+                        if(statusEl) statusEl.textContent = "短すぎ";
+                    }
+                    return null;
+                }
+
+                const exists = await checkWordExistence(word);
+                if (exists) {
+                    zoneEl.classList.add('valid');
+                    if(statusEl) statusEl.textContent = "OK";
+                    return word.length; // 長さを返す
+                } else {
+                    zoneEl.classList.add('invalid');
+                    if(statusEl) statusEl.textContent = "不明";
+                    return null;
+                }
+            });
+
+            const results = await Promise.all(checkPromises);
+            document.getElementById('loading-overlay').style.display = 'none';
+
+            results.forEach(len => {
+                if (len !== null) {
+                    validWordCount++;
+                    if (len === 2) validChiitoiCount++;
+                }
+            });
+
+            // 条件判定
+            // 1. 判定OKの単語が4つ以上
+            // 2. チートイツ狙い（2文字のOK単語が6つ以上）
+            if (validWordCount >= 4 || validChiitoiCount >= 6) {
+                if (confirm("リーチ条件を満たしています！\nリーチを宣言しますか？ (+1点)")) {
+                    isReach = true;
+                    updateMessage("リーチ宣言！");
+                    render();
+                }
+            } else {
+                alert(`リーチできません。\n\n現在のOK単語数: ${validWordCount}\n\n【条件】\n・判定OKの単語が4つ以上\n・または、2文字の判定OK単語が6つ以上(チートイツ)`);
+            }
+        }
+
+        function playerDraw() {
+            if (deck.length === 0) { endGame("流局", 0, 0); return; }
+            playerHand.push(drawTile());
+            isPlayerTurn = true;
+            
+            if(isReach) {
+                updateMessage("リーチ中... 牌を引きました。");
+            } else {
+                updateMessage("牌を引きました。");
+            }
+            render();
+        }
+
+        function discardTile(source, index, zoneIndex) {
+            if (source !== 'hand' && lockedZones[zoneIndex]) {
+                alert("この牌はロックされています");
+                return;
+            }
+
+            let discarded;
+            if (source === 'hand') {
+                discarded = playerHand.splice(index, 1)[0];
+            } else {
+                discarded = wordZones[zoneIndex].splice(index, 1)[0];
+            }
+            playerDiscard.push(discarded);
+            
+            isPlayerTurn = false;
+            clearValidation();
+            updateMessage("CPU思考中...");
+            render();
+            
+            setTimeout(cpuTurn, 800);
+        }
+
+        function cpuTurn() {
+            if (isGameOver) return;
+            if (deck.length === 0) { endGame("流局", 0, 0); return; }
+
+            cpuHand.push(drawTile());
+            
+            setTimeout(() => {
+                const idx = Math.floor(Math.random() * cpuHand.length);
+                lastCpuDiscard = cpuHand.splice(idx, 1)[0];
+                cpuDiscard.push(lastCpuDiscard);
+                render();
+                showNakiPopup();
+            }, 800);
+        }
+
+        function showNakiPopup() {
+            const modal = document.getElementById('naki-actions');
+            const targetDiv = document.getElementById('naki-target-tile');
+            let className = 'tile';
+            if(SMALL_CHARS.includes(lastCpuDiscard)) className += ' small-char';
+            targetDiv.innerHTML = `<div class="${className}">${lastCpuDiscard}</div>`;
+            modal.style.display = 'block';
+        }
+
+        function startRonSequence() {
+            document.getElementById('naki-actions').style.display = 'none';
+            playerHand.push(lastCpuDiscard); 
+            isRonMode = true;
+            isPlayerTurn = true; 
+            updateMessage("ロン！ 手牌を整理して、単語を完成させてから「ロン上がり確定」ボタンを押してください。");
+            render();
+        }
+
+        function cancelRon() {
+            if(!confirm("ロンを取り消して、ツモ（パス）扱いにしますか？")) return;
+            
+            let found = false;
+            let idx = playerHand.lastIndexOf(lastCpuDiscard);
+            if (idx !== -1) {
+                playerHand.splice(idx, 1);
+                found = true;
+            }
+            if(!found) {
+                for(let z=0; z<7; z++) {
+                    if(lockedZones[z]) continue;
+                    let zIdx = wordZones[z].lastIndexOf(lastCpuDiscard);
+                    if (zIdx !== -1) {
+                        wordZones[z].splice(zIdx, 1);
+                        found = true;
+                        break;
+                    }
+                }
+            }
+            
+            isRonMode = false;
+            updateMessage("ロンを取り消しました。");
+            playerDraw(); 
+        }
+
+        async function attemptWinRon() {
+            if(isGameOver) return; // 連打防止
+
+            const isValid = await checkAllWords(true);
+            if (isValid) {
+                const struct = validateHandStructure();
+                if (!struct.valid) {
+                    alert(struct.msg);
+                    return;
+                }
+
+                if (playerHand.length > 0) {
+                     alert("手牌に残っている牌があります。全ての牌を単語エリアに入れて単語を作ってください。");
+                     return;
+                }
+                
+                let addPt = 1; 
+                if(isReach) addPt += 1;
+                if(struct.type === 'chiitoitsu') addPt += 1; 
+
+                endGame(`ロン上がり成功！ ${addPt}点獲得しました！`, addPt, -1);
+            } else {
+                alert("単語が成立していません。\n赤枠を確認するか、無理なら「ロンを取り消す」でキャンセルしてください。");
+            }
+        }
+
+        function performNaki() {
+            if(isReach) { alert("リーチ中は鳴けません。"); return; }
+            document.getElementById('naki-actions').style.display = 'none';
+            cpuDiscard.pop();
+            
+            let targetIdx = -1;
+            for(let i=0; i<7; i++) {
+                if(wordZones[i].length === 0 && !lockedZones[i]) { targetIdx = i; break; }
+            }
+            if(targetIdx === -1) {
+                for(let i=0; i<7; i++) {
+                    if(!lockedZones[i]) { targetIdx = i; break; }
+                }
+            }
+            
+            if (targetIdx !== -1) {
+                wordZones[targetIdx].push(lastCpuDiscard);
+                pendingNakiZoneIndex = targetIdx;
+                currentNakiChar = lastCpuDiscard; 
+                hasCalled = true;
+                updateMessage(`「${currentNakiChar}」を鳴きました。単語を作り、「確定」を押してください。`);
+                isPlayerTurn = true;
+                render();
+            } else {
+                alert("鳴けるスペースがありません");
+                playerDraw(); 
+            }
+        }
+
+        async function confirmNaki(zoneIndex) {
+            const word = wordZones[zoneIndex].join('');
+            if(word.length < 2) {
+                alert("2文字以上の単語を作ってください。");
+                return;
+            }
+
+            if(currentNakiChar && !wordZones[zoneIndex].includes(currentNakiChar)) {
+                alert(`鳴いた牌「${currentNakiChar}」が含まれていません。\n「${currentNakiChar}」を含む単語を作るか、キャンセルしてください。`);
+                return;
+            }
+
+            document.getElementById('loading-overlay').style.display = 'flex';
+            const exists = await checkWordExistence(word);
+            document.getElementById('loading-overlay').style.display = 'none';
+
+            if(!exists) {
+                alert(`「${word}」は辞書に見つかりません。\n修正するか、キャンセルしてください。`);
+                return;
+            }
+
+            if(!confirm("この単語で確定しますか？（以後変更できません）")) return;
+
+            lockedZones[zoneIndex] = true;
+            pendingNakiZoneIndex = -1;
+            currentNakiChar = null; 
+            updateMessage("単語を確定しました。牌を捨ててください。");
+            render();
+        }
+
+        function cancelNaki(zoneIndex) {
+            if(!confirm("鳴きを取り消しますか？（パス扱いになります）")) return;
+            
+            let removed = false;
+            let targetChar = currentNakiChar || lastCpuDiscard; 
+
+            let idx = wordZones[zoneIndex].lastIndexOf(targetChar);
+            if (idx !== -1) {
+                wordZones[zoneIndex].splice(idx, 1);
+                removed = true;
+            }
+
+            if (!removed) {
+                idx = playerHand.lastIndexOf(targetChar);
+                if (idx !== -1) {
+                    playerHand.splice(idx, 1);
+                    removed = true;
+                }
+            }
+
+            if (!removed) {
+                for (let i = 0; i < wordZones.length; i++) {
+                    if (i === zoneIndex) continue;
+                    idx = wordZones[i].lastIndexOf(targetChar);
+                    if (idx !== -1) {
+                        wordZones[i].splice(idx, 1);
+                        removed = true;
+                        break;
+                    }
+                }
+            }
+
+            pendingNakiZoneIndex = -1;
+            currentNakiChar = null;
+            
+            if (!lockedZones.includes(true)) {
+                hasCalled = false;
+            }
+
+            updateMessage("鳴きを取り消しました。");
+            playerDraw(); 
+        }
+
+        function passNaki() {
+            document.getElementById('naki-actions').style.display = 'none';
+            playerDraw();
+        }
+
+        function allowDrop(e) { e.preventDefault(); }
+
+        function dropToHand(e) {
+            e.preventDefault();
+            if (!draggingData) return;
+            const { source, index, zoneIndex } = draggingData;
+            if (source === 'hand') {
+                playerHand.push(playerHand.splice(index, 1)[0]);
+            } else {
+                if(lockedZones[zoneIndex]) return; 
+                playerHand.push(wordZones[zoneIndex].splice(index, 1)[0]);
+            }
+            clearValidation();
+            render();
+        }
+
+        function dropToZone(e, targetZoneIdx) {
+            e.preventDefault();
+            if (!draggingData) return;
+            if(lockedZones[targetZoneIdx]) return;
+            const { source, index, zoneIndex } = draggingData;
+            let char;
+            if (source === 'hand') {
+                char = playerHand.splice(index, 1)[0];
+            } else {
+                if(lockedZones[zoneIndex]) return;
+                char = wordZones[zoneIndex].splice(index, 1)[0];
+            }
+            wordZones[targetZoneIdx].push(char);
+            clearValidation();
+            render();
+        }
+
+        function sortHand() {
+            playerHand.sort((a,b) => ALL_CHARS.indexOf(a) - ALL_CHARS.indexOf(b));
+            clearValidation();
+            render();
+        }
+
+        function countTotalPlayerTiles() {
+            let count = playerHand.length;
+            wordZones.forEach(z => count += z.length);
+            return count;
+        }
+
+        function validateHandStructure() {
+            const lengths = wordZones.map(z => z.length).filter(l => l > 0);
+            const count3 = lengths.filter(l => l === 3).length;
+            const count2 = lengths.filter(l => l === 2).length;
+            const total = lengths.reduce((a, b) => a + b, 0);
+
+            if (total !== 14) return { valid: false, msg: "牌の数が14枚ではありません。" };
+            if (count3 === 4 && count2 === 1) return { valid: true, type: 'standard' };
+            if (count2 === 7) return { valid: true, type: 'chiitoitsu' };
+
+            return {
+                valid: false,
+                msg: "役の形になっていません。\n基本形: 3文字×4 + 2文字×1\n七対子: 2文字×7"
+            };
+        }
+
+        async function checkAllWords(isWinAttempt) {
+            const totalTiles = countTotalPlayerTiles();
+            if (isWinAttempt && totalTiles < 14) {
+                 alert(`牌が足りません（${totalTiles}枚）。`);
+                 return false;
+            }
+
+            document.getElementById('loading-overlay').style.display = 'flex';
+            
+            const checkPromises = wordZones.map(async (zoneTiles, index) => {
+                const word = zoneTiles.join('');
+                const statusEl = document.getElementById(`zone-status-${index}`);
+                const zoneEl = document.getElementById(`zone-${index}`);
+
+                // 判定表示の更新（以前消してしまった部分の復旧）
+                zoneEl.classList.remove('valid', 'invalid');
+
+                if (word.length === 0) return true;
+                if (word.length < 2) {
+                    zoneEl.classList.add('invalid');
+                    if(statusEl) statusEl.textContent = "短すぎ";
+                    return false; 
+                }
+
+                const exists = await checkWordExistence(word);
+                if (exists) {
+                    zoneEl.classList.add('valid');
+                    zoneEl.classList.remove('invalid');
+                    if(statusEl) statusEl.textContent = "OK";
+                    return true;
+                } else {
+                    zoneEl.classList.add('invalid');
+                    zoneEl.classList.remove('valid');
+                    if(statusEl) statusEl.textContent = "不明";
+                    return false;
+                }
+            });
+
+            const results = await Promise.all(checkPromises);
+            document.getElementById('loading-overlay').style.display = 'none';
+
+            return results.every(r => r === true);
+        }
+
+        async function checkWordExistence(word) {
+            if (wordCache[word] !== undefined) return wordCache[word];
+            const url = `https://ja.wiktionary.org/w/api.php?origin=*&action=query&format=json&titles=${encodeURIComponent(word)}`;
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                const pages = data.query.pages;
+                const pageId = Object.keys(pages)[0];
+                const result = (pageId !== "-1");
+                wordCache[word] = result;
+                return result;
+            } catch (error) { return false; }
+        }
+
+        async function attemptWinTsumo() {
+            if(pendingNakiZoneIndex !== -1) {
+                alert("確定していない鳴き単語があります。");
+                return;
+            }
+            const isValid = await checkAllWords(true);
+            if (isValid) {
+                const struct = validateHandStructure();
+                if (!struct.valid) {
+                    alert(struct.msg);
+                    return;
+                }
+
+                if (playerHand.length > 0) {
+                     alert("手牌に残っている牌があります。全ての牌を単語エリアに入れて単語を作ってください。");
+                     return;
+                }
+                
+                let addPt = 1; 
+                if(isReach) addPt += 1;
+                if(struct.type === 'chiitoitsu') addPt += 1; 
+
+                endGame(`ツモ上がり！ ${addPt}点獲得しました！`, addPt, 0);
+            } else {
+                alert("成立していない単語があります。");
+            }
+        }
+
+        function endGame(msg, pDelta, cDelta) {
+            isGameOver = true;
+            updateMessage(msg);
+            scorePlayer += pDelta;
+            scoreCpu += cDelta;
+            updateScoreDisplay();
+            render();
+            document.getElementById('naki-actions').style.display = 'none';
+            document.getElementById('reach-badge').style.display = 'none';
+        }
+
+        function updateMessage(msg) {
+            document.getElementById('status-message').textContent = msg;
+        }
+
+        initGame();
+    </script>
+</body>
+</html>
